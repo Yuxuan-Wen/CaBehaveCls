@@ -1,11 +1,7 @@
 # LOO Frame-Level Behavior Classification from Calcium Imaging
 
-A refactored, modular version of the `loo_cls_lstm-BME` notebook. Trains a
-frame-level behavior classifier on calcium imaging traces using a
 **leave-one-out (LOO) cross-validation** scheme with buffer zones between the
 train and test clips to prevent temporal leakage.
-
-Two new options were added on top of the original notebook:
 
 1. **Model choice** (`--model {lstm,linear}`) — switch between a temporal LSTM
    and a per-frame linear readout without touching code.
@@ -39,13 +35,7 @@ environment used for the original notebook works out of the box.
 
 ## Data
 
-`config.py` points `DATA_DIR` at the shared dataset used in the notebook:
-
-```
-/hpc/group/tdunn/Bryan_Rigs/BigOpenField/2504_mir_loader/dataset_paper/data_sum_for_yuxuan
-```
-
-It reads `manifest.json`, picks `sessions[SESSION_INDEX]` (default 6), and
+It reads `manifest.json`, picks `sessions[SESSION_INDEX]` (default 6 for MC), and
 loads the corresponding per-frame CSV. Features are all columns matching
 `dF_F_roi*`; labels come from `label_social` (or are reconstructed from
 `cluster_sub` via `manifest['label_maps']['social_cluster_to_label']`). Frames
@@ -116,31 +106,6 @@ Full CLI:
 --no-plot                Skip the final plot
 --save-plot PATH         Save the final plot to this path
 ```
-
-## What the pipeline does
-
-1. **Load session** → calcium traces `X` of shape `(n_frames, n_neurons)` and
-   per-frame integer labels `y`.
-2. **(Optional)** roll `y` by `ROLL_SHIFT` frames for the negative control.
-3. **Base sequences**: non-overlapping windows of length `SEQ_LEN = 200`.
-4. **LOO folds**: each non-overlapping test clip is held out. A buffer of
-   `BUFFER_FRAMES = 400` frames on each side is excluded from training to
-   prevent temporal leakage.
-5. **Per fold**:
-   - Rebuild *overlapping* training sequences (`stride = 10`) from only the
-     remaining frames — critically, overlap is applied **after** the test+buffer
-     window has already been removed, so no training window straddles the test
-     boundary.
-   - Fit a `StandardScaler` on the fold's training frames only.
-   - Train the selected model (`lstm` or `linear`) for `EPOCHS_PER_FOLD` epochs.
-   - Predict on the test clip and write frame-level predictions back into a
-     global array.
-6. **Evaluate** the stitched-together LOO predictions:
-   - Overall accuracy + full `classification_report`.
-   - `DummyClassifier` baselines (`stratified`, `most_frequent`).
-   - Permutation test (200 shuffles) on both overall accuracy and per-class
-     precision / recall / F1.
-7. **Plot** true vs predicted label strips over the full recording.
 
 ## Notes
 
